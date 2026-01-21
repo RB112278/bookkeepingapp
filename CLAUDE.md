@@ -1,0 +1,113 @@
+# BookKeepingApp Development Guidelines
+
+Auto-generated from all feature plans. **Last updated**: 2026-01-20
+
+## Active Technologies
+
+- TypeScript 5.x, Node.js 20 LTS + Next.js 14+ (App Router), React 18, @supabase/ssr, @google/generative-ai, shadcn/ui, Tailwind CSS (001-expense-tracking-app)
+- Supabase PostgreSQL + Supabase Storage (001-expense-tracking-app)
+- Playwright (E2E), Vitest (unit/integration) (001-expense-tracking-app)
+
+## Project Structure
+
+```text
+BookKeepingApp/
+├── src/
+│   ├── app/                      # Next.js App Router
+│   │   ├── (auth)/               # Auth route group (login, signup, reset-password)
+│   │   ├── (dashboard)/          # Protected route group (receipts, statements, reconciliation)
+│   │   ├── api/                  # API routes
+│   │   └── layout.tsx
+│   ├── components/
+│   │   ├── ui/                   # shadcn/ui components
+│   │   ├── receipts/             # Receipt-specific components
+│   │   ├── transactions/         # Transaction-specific components
+│   │   ├── reconciliation/       # Reconciliation-specific components
+│   │   └── shared/               # Shared components
+│   ├── lib/
+│   │   ├── supabase/             # Supabase client (browser, server, middleware)
+│   │   ├── gemini/               # Gemini AI client and schemas
+│   │   └── utils/                # Utilities (matching, csv-parser, validation)
+│   ├── hooks/                    # Custom React hooks
+│   ├── types/                    # TypeScript types
+│   └── styles/                   # Global styles
+├── supabase/
+│   ├── migrations/               # Database migrations
+│   └── functions/                # Edge Functions (process-receipt, process-statement, csv-mapper, match-transactions)
+├── tests/
+│   ├── e2e/                      # Playwright E2E tests
+│   ├── integration/              # Integration tests
+│   └── unit/                     # Unit tests
+└── public/                       # Static assets
+```
+
+## Commands
+
+```bash
+# Development
+npm run dev                    # Start Next.js dev server
+npm run build                  # Build for production
+npm run lint                   # Run ESLint
+npm run type-check             # TypeScript check
+
+# Testing
+npm run test                   # Run Vitest unit tests
+npm run test:watch             # Vitest watch mode
+npm run test:e2e               # Run Playwright E2E tests
+npm run test:e2e:ui            # Playwright with UI
+
+# Supabase
+npm run db:gen-types           # Generate TypeScript types from Supabase
+npm run db:push                # Push migrations to remote
+npm run db:reset               # Reset local database
+npx supabase functions deploy  # Deploy Edge Functions
+```
+
+## Code Style
+
+### TypeScript/Next.js
+
+- Use strict TypeScript (no `any` types)
+- Prefer Server Components by default, use 'use client' only when needed
+- Use Zod for runtime validation
+- Use React Hook Form for form handling
+- Follow Airbnb style guide with Next.js adjustments
+- Prefer named exports over default exports
+- Use absolute imports with `@/` prefix
+
+### Component Patterns
+
+- Use shadcn/ui components from `@/components/ui`
+- Colocate component-specific files (styles, tests, types)
+- Use composition over inheritance
+- Keep components small and focused
+
+### Error Handling
+
+- Use try-catch with user-friendly error messages
+- Implement error boundaries for component trees
+- Log errors with appropriate context
+- Never show raw errors to users
+
+## Recent Changes
+
+- 001-expense-tracking-app: Added TypeScript 5.x + Next.js 14+ with Supabase backend and Gemini AI integration
+
+## Feature Specs
+
+Active feature specifications can be found in:
+- `specs/001-expense-tracking-app/` - Automated Expense Tracking Application
+
+## Constitution
+
+This project follows the BookKeepingApp Constitution v1.0.0. Key principles:
+1. **Code Quality**: Type safety, modularity, explicit error handling
+2. **Testing Standards**: Unit, integration, contract, and E2E tests required
+3. **UX Consistency**: shadcn/ui design system, 300ms feedback threshold
+4. **Performance**: 100ms UI response, 2s data operations
+
+See `/memory/constitution.md` for full details.
+
+<!-- MANUAL ADDITIONS START -->
+<!-- Add any manual customizations below this line -->
+<!-- MANUAL ADDITIONS END -->

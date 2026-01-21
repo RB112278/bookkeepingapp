@@ -1,0 +1,321 @@
+# Reconciliation API Contract
+# Operations for matching transactions to receipts
+
+openapi: 3.0.3
+info:
+  title: BookKeepingApp Reconciliation API
+  version: 1.0.0
+  description: Transaction-receipt matching and reconciliation operations
+
+paths:
+  /reconciliation:
+    get:
+      summary: Get reconciliation view (unified transactions + receipts)
+      operationId: getReconciliationView
+      tags: [Reconciliation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, matched, unmatched]
+          default: all
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Reconciliation view
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReconciliationItem'
+                  summary:
+                    $ref: '#/components/schemas/ReconciliationSummary'
+                  count:
+                    type: integer
+        '401':
+          description: Not authenticated
+
+  /reconciliation/run:
+    post:
+      summary: Run automatic matching algorithm
+      operationId: runMatching
+      tags: [Reconciliation]
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from_date:
+                  type: string
+                  format: date
+                  description: Only match items from this date
+                to_date:
+                  type: string
+                  format: date
+                  description: Only match items until this date
+      responses:
+        '200':
+          description: Matching completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matches_created:
+                    type: integer
+                  unmatched_transactions:
+                    type: integer
+                  unmatched_receipts:
+                    type: integer
+        '401':
+          description: Not authenticated
+
+  /reconciliation/match:
+    post:
+      summary: Manually match a transaction to a receipt
+      operationId: createMatch
+      tags: [Reconciliation]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_id, receipt_id]
+              properties:
+                transaction_id:
+                  type: string
+                  format: uuid
+                receipt_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Match created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transaction:
+                    $ref: '#/components/schemas/Transaction'
+                  receipt:
+                    $ref: '#/components/schemas/Receipt'
+        '400':
+          description: Invalid match (already matched or doesn't exist)
+        '401':
+          description: Not authenticated
+
+  /reconciliation/unmatch:
+    post:
+      summary: Remove a match between transaction and receipt
+      operationId: removeMatch
+      tags: [Reconciliation]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transaction_id:
+                  type: string
+                  format: uuid
+                  description: Provide either transaction_id or receipt_id
+                receipt_id:
+                  type: string
+                  format: uuid
+                  description: Provide either transaction_id or receipt_id
+      responses:
+        '200':
+          description: Match removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: Item not matched
+        '401':
+          description: Not authenticated
+
+  /reconciliation/suggestions/{transaction_id}:
+    get:
+      summary: Get potential receipt matches for a transaction
+      operationId: getMatchSuggestions
+      tags: [Reconciliation]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of potential matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    receipt:
+                      $ref: '#/components/schemas/Receipt'
+                    confidence:
+                      type: number
+                      format: decimal
+                      minimum: 0
+                      maximum: 1
+                    reason:
+                      type: string
+                      description: Why this is a potential match
+        '401':
+          description: Not authenticated
+        '404':
+          description: Transaction not found
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ReconciliationItem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [matched_pair, unmatched_transaction, unmatched_receipt]
+        transaction:
+          $ref: '#/components/schemas/Transaction'
+          nullable: true
+        receipt:
+          $ref: '#/components/schemas/Receipt'
+          nullable: true
+        match_confidence:
+          type: number
+          format: decimal
+          nullable: true
+        is_manual_match:
+          type: boolean
+          nullable: true
+        effective_date:
+          type: string
+          format: date
+          description: Transaction date or receipt date for sorting
+
+    ReconciliationSummary:
+      type: object
+      properties:
+        total_transactions:
+          type: integer
+        total_receipts:
+          type: integer
+        matched_count:
+          type: integer
+        unmatched_transactions:
+          type: integer
+        unmatched_receipts:
+          type: integer
+        match_rate:
+          type: number
+          format: decimal
+          description: Percentage of transactions matched (0-100)
+        total_matched_amount:
+          type: number
+          format: decimal
+        total_unmatched_amount:
+          type: number
+          format: decimal
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        transaction_date:
+          type: string
+          format: date
+        description:
+          type: string
+        amount:
+          type: number
+          format: decimal
+        category:
+          type: string
+          nullable: true
+        card_last4:
+          type: string
+          nullable: true
+        matched_receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+
+    Receipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_date:
+          type: string
+          format: date
+          nullable: true
+        vendor:
+          type: string
+          nullable: true
+        total_amount:
+          type: number
+          format: decimal
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        matched_transaction_id:
+          type: string
+          format: uuid
+          nullable: true

@@ -39,3 +39,20 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright
+/playwright-report/
+/test-results/
+
+# supabase
+.supabase/
+
+# IDE
+.vscode/
+.idea/
+
+# Windows reserved filename (causes Git issues)
+nul
+
+# Keep .env.local.example committed
+!.env.local.example

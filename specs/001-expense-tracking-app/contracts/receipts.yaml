@@ -1,0 +1,400 @@
+# Receipts API Contract
+# Operations on receipts table via Supabase client + Edge Functions
+
+openapi: 3.0.3
+info:
+  title: BookKeepingApp Receipts API
+  version: 1.0.0
+  description: Receipt management and AI extraction operations
+
+paths:
+  /receipts:
+    get:
+      summary: List user's receipts
+      operationId: listReceipts
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, processed, failed]
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: vendor
+          in: query
+          schema:
+            type: string
+          description: Filter by vendor name (partial match)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of receipts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Receipt'
+                  count:
+                    type: integer
+        '401':
+          description: Not authenticated
+
+    post:
+      summary: Create receipt record (after file upload)
+      operationId: createReceipt
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_file_url]
+              properties:
+                source_file_url:
+                  type: string
+                  description: Storage path from upload
+      responses:
+        '201':
+          description: Receipt created with pending status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          description: Invalid input
+        '401':
+          description: Not authenticated
+
+  /receipts/{id}:
+    get:
+      summary: Get receipt by ID
+      operationId: getReceipt
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Receipt details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Receipt not found
+
+    patch:
+      summary: Update receipt fields
+      operationId: updateReceipt
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptUpdate'
+      responses:
+        '200':
+          description: Receipt updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          description: Invalid input
+        '401':
+          description: Not authenticated
+        '404':
+          description: Receipt not found
+
+    delete:
+      summary: Delete receipt and associated file
+      operationId: deleteReceipt
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Receipt deleted
+        '401':
+          description: Not authenticated
+        '404':
+          description: Receipt not found
+
+  /receipts/upload:
+    post:
+      summary: Upload receipt file to storage
+      operationId: uploadReceiptFile
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPG, PNG, or PDF file (max 50MB)
+      responses:
+        '200':
+          description: File uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  path:
+                    type: string
+                    description: Storage path for the uploaded file
+                  url:
+                    type: string
+                    description: Signed URL to access the file
+        '400':
+          description: Invalid file type or size
+        '401':
+          description: Not authenticated
+
+  /receipts/{id}/process:
+    post:
+      summary: Trigger AI extraction for receipt (Edge Function)
+      operationId: processReceipt
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Processing started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Processing started"
+        '400':
+          description: Receipt already processed or invalid status
+        '401':
+          description: Not authenticated
+        '404':
+          description: Receipt not found
+
+  /receipts/{id}/retry:
+    post:
+      summary: Retry failed extraction
+      operationId: retryReceipt
+      tags: [Receipts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Retry started
+        '400':
+          description: Receipt not in failed status
+        '401':
+          description: Not authenticated
+        '404':
+          description: Receipt not found
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Receipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        invoice_date:
+          type: string
+          format: date
+          nullable: true
+        processed_date:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum: [pending, processed, failed]
+        receipt_id:
+          type: string
+          nullable: true
+        vendor:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        expense_type:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        subtotal:
+          type: number
+          format: decimal
+          nullable: true
+        total_tax:
+          type: number
+          format: decimal
+          nullable: true
+        gst_hst:
+          type: number
+          format: decimal
+          nullable: true
+        pst:
+          type: number
+          format: decimal
+          nullable: true
+        total_amount:
+          type: number
+          format: decimal
+          nullable: true
+        payment_method:
+          type: string
+          nullable: true
+        card_last4:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        source_file_url:
+          type: string
+        extraction_confidence:
+          type: number
+          format: decimal
+          minimum: 0
+          maximum: 1
+          nullable: true
+        matched_transaction_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ReceiptUpdate:
+      type: object
+      properties:
+        invoice_date:
+          type: string
+          format: date
+        vendor:
+          type: string
+        category:
+          type: string
+        expense_type:
+          type: string
+        description:
+          type: string
+        subtotal:
+          type: number
+          format: decimal
+        total_tax:
+          type: number
+          format: decimal
+        gst_hst:
+          type: number
+          format: decimal
+        pst:
+          type: number
+          format: decimal
+        total_amount:
+          type: number
+          format: decimal
+        payment_method:
+          type: string
+        card_last4:
+          type: string
+        location:
+          type: string
+        notes:
+          type: string

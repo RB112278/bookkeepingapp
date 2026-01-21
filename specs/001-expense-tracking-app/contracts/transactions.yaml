@@ -1,0 +1,390 @@
+# Bank Transactions API Contract
+# Operations on bank_transactions table via Supabase client + Edge Functions
+
+openapi: 3.0.3
+info:
+  title: BookKeepingApp Transactions API
+  version: 1.0.0
+  description: Bank transaction management and import operations
+
+paths:
+  /transactions:
+    get:
+      summary: List user's bank transactions
+      operationId: listTransactions
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: matched
+          in: query
+          schema:
+            type: boolean
+          description: Filter by match status
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transaction'
+                  count:
+                    type: integer
+        '401':
+          description: Not authenticated
+
+  /transactions/{id}:
+    get:
+      summary: Get transaction by ID
+      operationId: getTransaction
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Transaction details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Transaction not found
+
+    patch:
+      summary: Update transaction fields
+      operationId: updateTransaction
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionUpdate'
+      responses:
+        '200':
+          description: Transaction updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          description: Invalid input
+        '401':
+          description: Not authenticated
+        '404':
+          description: Transaction not found
+
+    delete:
+      summary: Delete transaction
+      operationId: deleteTransaction
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Transaction deleted
+        '401':
+          description: Not authenticated
+        '404':
+          description: Transaction not found
+
+  /statements/upload:
+    post:
+      summary: Upload bank statement file
+      operationId: uploadStatement
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, JPG, PNG, or CSV file (max 50MB)
+      responses:
+        '200':
+          description: File uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  url:
+                    type: string
+                  file_type:
+                    type: string
+                    enum: [pdf, image, csv]
+        '400':
+          description: Invalid file type or size
+        '401':
+          description: Not authenticated
+
+  /statements/process:
+    post:
+      summary: Process uploaded statement (PDF/image extraction)
+      operationId: processStatement
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_file_url]
+              properties:
+                source_file_url:
+                  type: string
+      responses:
+        '202':
+          description: Processing started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  job_id:
+                    type: string
+                    format: uuid
+        '400':
+          description: Invalid file
+        '401':
+          description: Not authenticated
+
+  /statements/csv/analyze:
+    post:
+      summary: Analyze CSV headers and suggest column mapping
+      operationId: analyzeCSV
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_file_url]
+              properties:
+                source_file_url:
+                  type: string
+      responses:
+        '200':
+          description: Column mapping suggestion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CSVMapping'
+        '400':
+          description: Invalid CSV file
+        '401':
+          description: Not authenticated
+
+  /statements/csv/import:
+    post:
+      summary: Import CSV with confirmed column mapping
+      operationId: importCSV
+      tags: [Transactions]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_file_url, mapping]
+              properties:
+                source_file_url:
+                  type: string
+                mapping:
+                  $ref: '#/components/schemas/CSVMapping'
+      responses:
+        '200':
+          description: Import completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  imported_count:
+                    type: integer
+                  skipped_count:
+                    type: integer
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        row:
+                          type: integer
+                        error:
+                          type: string
+        '400':
+          description: Invalid mapping or data
+        '401':
+          description: Not authenticated
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        transaction_date:
+          type: string
+          format: date
+        description:
+          type: string
+        amount:
+          type: number
+          format: decimal
+          description: Negative for debits, positive for credits
+        category:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        source_file_url:
+          type: string
+        card_last4:
+          type: string
+          nullable: true
+        matched_receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+        match_confidence:
+          type: number
+          format: decimal
+          minimum: 0
+          maximum: 1
+          nullable: true
+        is_manual_match:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    TransactionUpdate:
+      type: object
+      properties:
+        category:
+          type: string
+        notes:
+          type: string
+
+    CSVMapping:
+      type: object
+      required: [date_column, description_column, amount_column]
+      properties:
+        date_column:
+          type: string
+          description: Column name for transaction date
+        description_column:
+          type: string
+          description: Column name for description
+        amount_column:
+          type: string
+          description: Column name for amount
+        date_format:
+          type: string
+          description: Date format string (e.g., "MM/DD/YYYY")
+          default: "YYYY-MM-DD"
+        headers:
+          type: array
+          items:
+            type: string
+          description: Available column headers
+        sample_rows:
+          type: array
+          items:
+            type: object
+          description: First 3 rows for preview
+        confidence:
+          type: number
+          format: decimal
+          minimum: 0
+          maximum: 1
+          description: AI confidence in suggested mapping
