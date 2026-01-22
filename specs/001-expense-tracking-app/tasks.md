@@ -171,17 +171,17 @@
 
 ### Implementation for User Story 4
 
-- [ ] T072 [US4] Create matching algorithm utility in src/lib/utils/matching.ts with confidence calculation (from data-model.md)
+- [x] T072 [US4] Create matching algorithm utility in src/lib/utils/matching.ts with confidence calculation (from data-model.md)
 - [ ] T073 [US4] Create match-transactions Edge Function in supabase/functions/match-transactions/index.ts (run matching → update both tables)
-- [ ] T074 [P] [US4] Create ReconciliationTable component in src/components/reconciliation/reconciliation-table.tsx with unified view
-- [ ] T075 [P] [US4] Create MatchStatusBadge component in src/components/reconciliation/match-status-badge.tsx (green/yellow indicators)
-- [ ] T076 [P] [US4] Create ManualMatchDialog component in src/components/reconciliation/manual-match-dialog.tsx
-- [ ] T077 [P] [US4] Create MatchSuggestions component in src/components/reconciliation/match-suggestions.tsx for potential matches
-- [ ] T078 [US4] Create reconciliation page in src/app/(dashboard)/reconciliation/page.tsx with unified table
-- [ ] T079 [US4] Implement run-matching server action in src/app/(dashboard)/reconciliation/actions.ts
-- [ ] T080 [US4] Implement manual-match server action in src/app/(dashboard)/reconciliation/actions.ts
-- [ ] T081 [US4] Implement unmatch server action in src/app/(dashboard)/reconciliation/actions.ts
-- [ ] T082 [US4] Add reconciliation summary stats (matched count, unmatched, total amounts) to page header
+- [x] T074 [P] [US4] Create ReconciliationTable component in src/components/reconciliation/reconciliation-table.tsx with unified view
+- [x] T075 [P] [US4] Create MatchStatusBadge component in src/components/reconciliation/match-status-badge.tsx (green/yellow indicators)
+- [x] T076 [P] [US4] Create ManualMatchDialog component in src/components/reconciliation/manual-match-dialog.tsx
+- [x] T077 [P] [US4] Create MatchSuggestions component in src/components/reconciliation/match-suggestions.tsx for potential matches
+- [x] T078 [US4] Create reconciliation page in src/app/(dashboard)/reconciliation/page.tsx with unified table
+- [x] T079 [US4] Implement run-matching server action in src/app/(dashboard)/reconciliation/actions.ts
+- [x] T080 [US4] Implement manual-match server action in src/app/(dashboard)/reconciliation/actions.ts
+- [x] T081 [US4] Implement unmatch server action in src/app/(dashboard)/reconciliation/actions.ts
+- [x] T082 [US4] Add reconciliation summary stats (matched count, unmatched, total amounts) to page header
 
 **Checkpoint**: User Story 4 complete - reconciliation working independently
 

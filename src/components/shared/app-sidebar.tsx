@@ -30,22 +30,22 @@ import { useRouter } from 'next/navigation';
 const navItems = [
   {
     title: 'Dashboard',
-    href: '/dashboard',
+    href: '/',
     icon: LayoutDashboard,
   },
   {
     title: 'Receipts',
-    href: '/dashboard/receipts',
+    href: '/receipts',
     icon: Receipt,
   },
   {
     title: 'Statements',
-    href: '/dashboard/statements',
+    href: '/statements',
     icon: CreditCard,
   },
   {
     title: 'Reconciliation',
-    href: '/dashboard/reconciliation',
+    href: '/reconciliation',
     icon: FileCheck,
   },
 ];
@@ -68,7 +68,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader className="border-b px-4 py-3">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+        <Link href="/" className="flex items-center gap-2 font-semibold">
           <Receipt className="h-6 w-6" />
           <span>BookKeeping</span>
         </Link>
